@@ -228,3 +228,38 @@
   UI / 200 — semua jalan.
 
 
+
+## Koordinator — verifikasi independen M2 (9 Des 2026 ~22:13–22:20 WIB) — PASS
+- Repo: main `76ac73b` = remote HEAD (ls-remote terkonfirmasi), tree bersih,
+  `git ls-files | grep -i env` hanya `.env.example`; `.env` mode 600.
+- **Backtest dihitung-ulang TANGAN independen dari OHLCV mentah** (fetch
+  langsung CoinGecko, 90 baris, bypass server; script /tmp/verify-backtest.js):
+  29 baris settled (2026-11-10..2026-12-08) × 8 field (close, ilPct, ilUsd,
+  hold, LP, feeToday, feesEarned, net) — **selisih maks = 0 (NOL, cocok persis)**.
+  Selisih awal 0,21% di baris 30 (hari ini) terbukti HANYA drift candle harian
+  live (close hari berjalan bergerak antar-fetch) — dibuktikan dengan baca kode
+  (backtest pakai OHLCV close, bukan harga live) + run ulang: summary server
+  finalIlPct −1,5968568667994565 = hitung-ulang saya persis.
+  Angka live saat verifikasi: final net +$126,42; total fees $139,98;
+  final IL −1,60% ($13,56); lowest net $2,57; first break-even hari 1.
+- **Alert M2b — semua cabang menyala live:** plan ilAlertPct=1 → IL_ALERT;
+  plan fee 0,01% → BREAKEVEN_ALERT (BE 133,8 hari > 90); backtest fee 0% →
+  BREAKEVEN_ALERT never (final net −$13,52, firstBE null); ilAlertPct=200 → 400.
+- **Regresi M1:** plan live IL −1,59%, net +$60,38, Already break-even,
+  flags FEE_UNKNOWN + VOLUME_COLLAPSE, onchain verified true; health mode pro.
+- **Screenshot (4) diperiksa visual:** 02-plan-result tampil "Fee used: 0.3% —
+  assumption — Orca preset (0.3%)" (bug `undefined%` M1 TERBUKTI diperbaiki);
+  03-backtest tampil kurva net + tabel harian (day 1 net $2,56 = hitung-ulang
+  saya) + 6 asumsi berlabel. Label sumbu kurva ($138,66 / $−12,61) adalah
+  batas domain + padding 10% (app.js:188-190), bukan angka data — dicek kode,
+  bukan bug. Atribusi "Data by CoinGecko API" di header/footer.
+- **Video diperiksa:** 67,2 dtk, 1280×900, H.264+AAC, 1,63 MB, ada audio AAC;
+  frame 10 dtk (form posisi) + 60 dtk (tabel compare) diperiksa visual —
+  bukan layar hitam, data nyata, TIDAK ADA kunci tampil. Label profil browser
+  "JUGGLER ba0…" di toolbar rekaman adalah nama profil Firefox VM, bukan
+  rahasia.
+- README: screenshot terpasang + placeholder video "(YouTube link — to be added
+  after upload)"; SUBMIT_CHECKLIST M2 dicentang kecuali audit + submit;
+  BUILD_LOG berisi naskah narasi + catatan M2c dilewati. M2c DILEWATI dengan
+  benar (dompet devnet masih 0 — funding retry 10 Des 04:00 WIB).
+- VERDIK KOORDINATOR: M2 PASS — lanjut audit independen (bukan builder).
