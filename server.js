@@ -29,7 +29,7 @@ const { Connection, PublicKey } = require('@solana/web3.js');
 
 const PORT = Number(process.env.PORT || 3000);
 const API_KEY = (process.env.COINGECKO_API_KEY || '').trim();
-const MODE = API_KEY ? 'pro' : 'demo';
+const MODE = API_KEY ? 'pro' : 'no-key';
 const CG_BASE = API_KEY
   ? 'https://pro-api.coingecko.com/api/v3'
   : 'https://api.coingecko.com/api/v3';
@@ -313,7 +313,7 @@ async function rpcCrossCheck(poolAddress, baseMint, trace) {
   return out;
 }
 
-// ---------- exact IL math (SPEC §2) ----------
+// ---------- exact IL math (see the formulas in README) ----------
 function computePlan({ positionUsd, entryDate, p0, p1, volume24hUsd, reserveUsd, feePct }) {
   const r = p1 / p0;
   const ilFrac = (2 * Math.sqrt(r)) / (1 + r) - 1; // always <= 0
@@ -565,7 +565,7 @@ app.get('/api/plan', async (req, res) => {
 
 // ---------- M2a: mini backtest (30-day replay from real daily OHLCV) ----------
 // Entry = the daily close `days` ago (P0). For each day t after entry:
-//   r_t = close_t / P0; IL_t from the exact SPEC §2 formula;
+//   r_t = close_t / P0; IL_t from the exact formula in the README;
 //   HODL_t = V0·(1+r_t)/2; LP_t = HODL_t·(1+IL_t); IL_usd_t = HODL_t − LP_t;
 //   fee_t = that day's REAL volume × feePct × (V0 / reserve_today)
 //           — there is no per-day reserve history, so today's reserve is
@@ -701,7 +701,7 @@ app.get('/api/backtest', async (req, res) => {
       assumptions: [
         'Fee estimate uses each day\'s real volume with today\'s reserve as a proxy — there is no per-day reserve history, so your share of the pool is fixed at today\'s reserve ($' + detail.reserveUsd.toLocaleString() + '). If the pool was smaller in the past, real fees would have been higher; if it was bigger, lower.',
         'Entry price is the daily closing price ' + days + ' days ago (' + entryCandle.date + '), not an intraday price.',
-        'Impermanent loss is computed vs holding the two tokens 50/50, with the exact formula in SPEC §2 (loss = 2·√r / (1+r) − 1).',
+        'Impermanent loss is computed vs holding the two tokens 50/50, with the exact formula in the README (loss = 2·√r / (1+r) − 1).',
         'Daily volumes are real (CoinGecko daily OHLCV), but fees are an estimate, not real fee accounting — the pool does not publish per-day fee payouts.',
         'This is a replay of real past prices, not a prediction. Future prices and volumes will differ.',
         fee.assumption ? 'Fee rate is an assumption: ' + fee.source + '. Change it if you know the real tier.' : 'Fee rate comes from pool data published by CoinGecko.',
@@ -784,5 +784,5 @@ app.get('/api/compare', async (req, res) => {
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
 app.listen(PORT, () => {
-  console.log(`LP Break-Even Planner running on http://localhost:${PORT} (mode: ${MODE}${API_KEY ? ' — CoinGecko key configured' : ' — free demo, no key'})`);
+  console.log(`LP Break-Even Planner running on http://localhost:${PORT} (mode: ${MODE}${API_KEY ? ' — CoinGecko key configured' : ' — no API key: data endpoints need a CoinGecko key'})`);
 });

@@ -50,7 +50,7 @@ committed.
 
 All CoinGecko calls are proxied server-side (the browser never talks to
 CoinGecko, the key never leaves the server), with a 30-second cache,
-polite throttling (300 ms gap in Pro mode, 2 s in demo mode), retry on
+polite throttling (300 ms gap with a key, 2 s without one), retry on
 network errors (up to 2 extra attempts, ~1 s then ~3 s backoff), one retry
 after a 429, and stale-on-error fallback when a cached copy exists. Every
 number in the UI carries a trace of the exact endpoint, status, timing and
