@@ -52,13 +52,27 @@
         <span class="hint">Some pools do not publish a fee rate. Then the rate is an
         <strong>assumption</strong> (a typical rate for that exchange), clearly labelled — never guessed silently.</span>
       </label>
+      <label>Alert: warn me if the loss passes (%)
+        <input id="ilAlertPct" type="number" min="0" max="100" step="0.5" value="5">
+        <span class="hint">Your own threshold — a red warning appears when the loss from price moves passes this %.</span>
+      </label>
+      <label>Alert: warn me if break-even takes longer than (days)
+        <input id="breakEvenAlertDays" type="number" min="1" max="3650" step="1" value="90">
+        <span class="hint">Your own threshold — a red warning appears when fees need more days than this to cover the loss.</span>
+      </label>
+      <label>Backtest window (days)
+        <input id="btDays" type="number" min="7" max="90" step="1" value="30">
+        <span class="hint">Replay the last 7–90 days from real daily prices: loss and fees, day by day.</span>
+      </label>
     </div>
     <button id="calculate">Calculate break-even</button>
     <button id="compareBtn" class="secondary">Compare pools for this pair</button>
+    <button id="backtestBtn" class="secondary">Run backtest</button>
   </section>
 
   <section class="card" id="results" hidden>
     <h2>3. Your result</h2>
+    <div id="alerts"></div>
     <div id="headline" class="headline"></div>
     <div id="flags"></div>
     <table id="numbers"></table>
@@ -74,6 +88,25 @@
     <p class="hint">Same position size and entry date, each pool's own price, volume and fee.
     Pick the pool where fees cover the loss soonest.</p>
     <table id="compareTable"></table>
+  </section>
+
+  <section class="card" id="backtestResults" hidden>
+    <h2>Backtest — day-by-day replay</h2>
+    <p class="hint">What would have happened if you had entered this pool
+    <span id="btWindow"></span>? Replay of real past prices — not a prediction.
+    Fees use each day's real volume; your share of the pool uses today's reserve
+    as a proxy (see assumptions below).</p>
+    <div id="btAlerts"></div>
+    <div id="btSummary"></div>
+    <div id="btChart"></div>
+    <h3>Daily numbers</h3>
+    <div class="bt-table-wrap">
+      <table id="btTable"></table>
+    </div>
+    <h3>Assumptions — read before trusting the curve</h3>
+    <ul id="btAssumptions" class="assumptions"></ul>
+    <h3>How each number was found</h3>
+    <ol id="btTrace" class="trace"></ol>
   </section>
 
   <section class="card">

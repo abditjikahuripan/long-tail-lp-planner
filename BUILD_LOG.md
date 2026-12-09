@@ -85,3 +85,146 @@
 - VERDIK: M1 GO. Lanjut M2a (backtest mini 30 hari) + M2b (alert threshold),
   lalu audit independen + screenshot + video + submit target 13 Des.
 
+## M2 — 9 Dec 2026 ~22:00–22:15 WIB (builder, dipercepat atas perintah Bos 22:01 WIB)
+
+### M2a — Backtest mini (`GET /api/backtest`)
+- Endpoint baru: `?pool=&positionUsd=&feePct=&days=` (7–90, default 30).
+  Entry = close `days` lalu (P0); tiap hari t: r_t = close_t/P0, IL_t rumus
+  eksak SPEC §2, HODL_t/LP_t/IL_usd_t, fee hari t = volume RIIL hari itu ×
+  feePct × (V0 / reserve HARI INI sebagai proksi — tidak ada histori reserve
+  harian; diberi label eksplisit di assumptions[]). Response: rows[] (date,
+  close, ilPct, ilUsd, feesEarnedUsd, netUsd + hold/lpValueUsd, feeTodayUsd,
+  volumeUsd), summary (final net, total fees, final IL, max drawdown net =
+  nilai net terendah, firstBreakEvenDay + label "never reached in window"),
+  fee {pct, source, assumption}, assumptions[] (6 butir), alerts[],
+  trace[]. OHLCV limit dinaikkan ke 120 untuk backtest (butuh entry + 90
+  hari = 91 baris; limit 90 membuat days=90 gagal 400 — ditemukan saat uji).
+  /api/plan tetap limit 90 (M1 tidak diubah).
+- Live 9 Des ~21:55 WIB, pool Bonk/SOL Orca, $1000, fee auto 0,30% Orca
+  preset, 30 hari (entry 2026-11-09): final net +$126,08; total fees
+  $139,35; final IL −1,56% ($13,27); lowest net +$2,55; first break-even
+  hari 1 (2026-11-10). rows 30.
+- HITUNG-ULANG TANGAN dari OHLCV mentah (fetch langsung CoinGecko Pro,
+  90 baris, script /tmp/handcheck.js — key dibaca dari .env oleh script,
+  tidak pernah di-print): P0 COCOK PERSIS (0,0000027968412488707573);
+  selisih maks di semua 30 baris × 6 field (close, ilPct, ilUsd,
+  feesEarned, net, volume) = 0 (nol, eksak); totalFees 139,348901 vs
+  139,348901; minNet 2,554926 vs 2,554926; firstBE 1 vs 1; finalNet
+  126,079922 vs 126,079922. MATCH SEMPURNA.
+- Validasi live: days=5/100/91 → 400 jujur; positionUsd=0 → 400.
+  days=90 jalan (90 rows, entry 2026-09-10, final net +$891,61 auto fee).
+- UI: grafik garis SVG (garis net biru + garis nol merah putus-putus,
+  sumbu tanggal) + tabel harian scroll (max-height 320px) + ringkasan +
+  daftar asumsi + trace.
+
+### M2b — Alert threshold (user bisa atur)
+- Param `ilAlertPct` (default 5) + `breakEvenAlertDays` (default 90) di
+  /api/plan dan /api/backtest; response tambah `alerts[]` + `alertThresholds`.
+  Flags lama (BIG_MOVE dkk.) dipertahankan — alert ini TERPISAH.
+  Pesan jujur, tanpa "profit dijamin"/prediksi.
+- Semua cabang alert TERBUKTI menyala live:
+  - plan IL_ALERT: ilAlertPct=1, IL −1,56% → ["IL_ALERT"]; default 5 → [].
+  - plan BREAKEVEN_ALERT (in_days > ambang): entry 2026-11-09, feePct=0,01,
+    BE 132,7 hari > 90 → ["BREAKEVEN_ALERT"].
+  - backtest BREAKEVEN_ALERT (never): feePct=0, firstBE null, final net
+    −$13,07 → ["BREAKEVEN_ALERT"].
+  - backtest BREAKEVEN_ALERT (firstBE > ambang): feePct=0,01, days=10,
+    firstBE=2 > 1 → ["BREAKEVEN_ALERT"]; days=20 firstBE=4 > 1 → sama.
+    (Cabang ini sempat sulit dipicu alami — day-1 net hampir selalu positif
+    karena IL hari-1 ≈ $0; ditemukan lewat scan OHLCV mentah /tmp/scan-day1.js
+    yang mendaftar 32 jendela dengan net hari-1 negatif.)
+  - Validasi: ilAlertPct=200 → 400.
+- UI: input angka kedua ambang (default 5 / 90) di step 2 + banner merah
+  (`.alert-banner`) di hasil plan DAN backtest bila alert aktif.
+
+### M2d — Ketahanan (retry)
+- `cgFetch`: fetch awal dibungkus `fetchWithRetries` (hingga 2x tambahan,
+  backoff ~1 dtk lalu ~3 dtk) bila gagal karena network error/timeout;
+  bila cache ada → stale (seperti pola 429); bila tidak ada cache dan semua
+  retry gagal → error "after 3 attempts" seperti sebelumnya. Retry 429 juga
+  memakai `fetchWithRetries`. `.env` asli TIDAK disentuh — uji memakai
+  salinan server.js di /tmp/retry-test dengan CG_BASE diganti stub lokal
+  (http://127.0.0.1:3999), tanpa key sama sekali (mode demo).
+- Uji stub (9 Des ~22:00 WIB):
+  - TEST 1 (429): stub balas 429 sekali lalu 200 → /api/pools 200 dalam
+    8,29 dtk (sleep 6 dtk + retry). PASS.
+  - TEST 2 (network mati + cache kedaluwarsa 31 dtk): stub dimatikan →
+    /api/pools 200 STALE dalam 8,43 dtk (retry ~4 dtk × 2 endpoint),
+    trace bertanda STALE, flag STALE_DATA. PASS.
+  - TEST 3 (network mati, tanpa cache): /api/plan → error "Network error
+    reaching CoinGecko (...) after 3 attempts: fetch failed" dalam 4,18 dtk
+    (backoff 1+3 dtk). PASS.
+- Perbaikan kecil terkait: pesan flag STALE_DATA diubah dari "because
+  CoinGecko rate-limited" menjadi "because the live request failed or
+  CoinGecko rate-limited it" — karena stale kini juga bisa berasal dari
+  network error, bukan hanya 429.
+
+### BUG ditemukan lewat screenshot (diperbaiki sebelum commit)
+- "Fee used: undefined%" di hasil plan (screenshot 02 v1): app.js membaca
+  `d.fee.feePct`, padahal server mengembalikan `fee.pct` (bentuk reshape di
+  /api/plan & /api/backtest). Perbaikan M1 dulu tidak lengkap: ia membetulkan
+  compare (yang memang memakai bentuk resolveFee `feePct`) tapi bukan baris
+  feeNote plan. Diperbaiki ke `d.fee.pct`; screenshot 02/04 diambil ulang —
+  kini "Fee used: 0.3% — assumption — Orca preset (0.3%)". Compare tidak
+  berubah (sudah benar). Pelajaran: verifikasi M1 mengecek angka API, bukan
+  baris feeNote di UI — screenshot visual menangkapnya.
+- Screenshot 04 v1 menampilkan "Loading comparison…" karena skrip menunggu
+  `#compareTable tr` yang langsung cocok dengan baris placeholder. Diperbaiki
+  (tunggu jumlah baris > 1) dan diambil ulang — tabel 8 pool kini tampil.
+
+### M2d — Screenshot (4 buah, Playwright Firefox headless, data live)
+- `build/screenshots/01-pools-bonk.png` — daftar pool BONK (20 pool).
+- `build/screenshots/02-plan-result.png` — plan lengkap: Already break-even
+  net +$59,97 (saat jepret; angka live bergerak), flags FEE_UNKNOWN +
+  VOLUME_COLLAPSE, trace + onchain cross-check.
+- `build/screenshots/03-backtest.png` — kurva net + tabel harian + asumsi.
+- `build/screenshots/04-compare.png` — 8 pool se-pair + backtest.
+  Semua diperiksa visual: tidak ada kunci/API key di frame mana pun.
+
+### M2d — Video demo (67 detik, 1280×900)
+- Pipeline = pola Narrative Tracker: Xvfb (:99, 1280×900) + Firefox headed
+  (Playwright) + ffmpeg x11grab 15 fps + narasi TTS `/opt/hatch/bin/tts`
+  voice Helio (avocado_v2:MAI_03), speed 118 (66,2 dtk).
+- v1 GAGAL: Firefox headed butuh ~35 dtk untuk first paint di Xvfb —
+  rekaman 90 dtk berisi ~35 dtk layar hitam di awal dan terpotong sebelum
+  backtest/compare (driver 110 dtk > rekaman 90 dtk). Dibuang.
+- v2 BERHASIL: driver memanaskan browser dulu (buka app → klik BONK →
+  daftar pool tampil) BARU spawn ffmpeg dari dalam skrip; durasi rekaman
+  67,6 dtk. Frame diperiksa: pool list → plan → kurva backtest → tabel
+  compare, semua tampil; tidak ada kunci di frame mana pun.
+- Mux: ffmpeg (video copy + narasi AAC, delay 1 dtk) → final 67,2 dtk,
+  1280×900, H.264+AAC, 1,63 MB, decode-check PASS (bisa diputar).
+- File: `build/lp-break-even-planner-demo.mp4` + salinan di
+  `~/workspace/goals/long-tail-trading/lp-break-even-planner-demo.mp4`.
+- Naskah narasi (Bahasa Inggris, ditulis agar tahan drift — tanpa angka
+  live yang bergerak, kecuali posisi $1.000 yang dikontrol):
+  "This is the Solana L P Break-Even Planner. Before you add liquidity to
+  a Solana pool, it shows you the real numbers. Pick a token. Let's use
+  Bonk, and choose a pool. The biggest Bonk SOL pool on Orca, about a
+  hundred and ninety thousand dollars in size. Enter a position of one
+  thousand dollars, and an entry date thirty days ago. The entry price
+  comes from that day's real closing price, from CoinGecko. The result:
+  the loss from price moves versus simply holding, the fee income per day,
+  and the key number — how many days until fees cover the loss. Here, the
+  fees already covered it. The risk flags are honest. The fee tier is not
+  published for this pool, so it is a labelled assumption, not pool data.
+  And today's volume is below half the seven-day average. The backtest
+  replays the last thirty days, day by day, from real prices — fees
+  against the loss, with every assumption labelled. And you can compare
+  every pool for the same pair side by side, each with its own break-even
+  time. Every number carries its source, and the pool is verified on
+  Solana mainnet. No wallet, no transactions. Read-only."
+- Upload YouTube Unlisted (channel "Yin & Yang Shorts") + penggantian link
+  video di README dilakukan parent lewat browser (builder tidak punya
+  browser live). README sudah berisi placeholder "(YouTube link — to be
+  added after upload)".
+
+### M2c dilewati — funding devnet belum berhasil saat M2 dibangun; bukan syarat submit.
+
+### Regresi M1 (9 Des ~22:00 WIB, setelah restart server)
+- /api/plan pool Bonk/SOL $1000 entry 2026-11-09: IL −1,57%, IL $13,38,
+  net +$59,96, Already break-even, flags FEE_UNKNOWN + VOLUME_COLLAPSE,
+  onchain verified true. /api/pools, /api/compare, /api/health (mode pro),
+  UI / 200 — semua jalan.
+
+

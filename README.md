@@ -23,6 +23,11 @@ Read-only: no wallet, no transactions, no funds ever move.
      move, young pool, stale data
    - an onchain cross-check: the pool account and token mint are verified
      on Solana mainnet (read-only RPC).
+   - **your own alert thresholds**: warn when the loss passes a % you choose,
+     or when break-even takes longer than a number of days you choose
+   - **30-day backtest**: replay the pool day by day from real daily prices —
+     loss vs holding and estimated fees per day, with a net-vs-holding curve
+     and every assumption labelled
 
 ## Setup
 
@@ -43,9 +48,11 @@ committed.
 
 All CoinGecko calls are proxied server-side (the browser never talks to
 CoinGecko, the key never leaves the server), with a 30-second cache,
-polite throttling (300 ms gap in Pro mode, 2 s in demo mode), one retry and
-stale-on-429 fallback. Every number in the UI carries a trace of the exact
-endpoint, status, timing and cache state that produced it.
+polite throttling (300 ms gap in Pro mode, 2 s in demo mode), retry on
+network errors (up to 2 extra attempts, ~1 s then ~3 s backoff), one retry
+after a 429, and stale-on-error fallback when a cached copy exists. Every
+number in the UI carries a trace of the exact endpoint, status, timing and
+cache state that produced it.
 
 | Need | Endpoint |
 |---|---|
@@ -83,16 +90,43 @@ to every price shown.
 
 - `GET /api/health` — `{ ok, mode, keyConfigured, rpc, time }`
 - `GET /api/pools?mint=` — token info + top 10 pools by reserve + trace
-- `GET /api/plan?pool=&positionUsd=&entryDate=&feePct=` — full
-  calculation (IL, HODL value, LP value, fee/day, fees earned, net vs HODL,
+- `GET /api/plan?pool=&positionUsd=&entryDate=&feePct=&ilAlertPct=&breakEvenAlertDays=`
+  — full calculation (IL, HODL value, LP value, fee/day, fees earned, net vs HODL,
   break-even days) + risk flags + onchain cross-check + trace.
   `feePct` is a number (0–10) or `auto` (pool fee if published, else DEX preset).
+  `ilAlertPct` (default 5) and `breakEvenAlertDays` (default 90) are your own
+  alert thresholds — the response adds an `alerts[]` array when they are crossed
+  (`IL_ALERT`, `BREAKEVEN_ALERT`). The fixed risk flags are separate from these
+  user-set alerts.
+- `GET /api/backtest?pool=&positionUsd=&feePct=&days=&ilAlertPct=&breakEvenAlertDays=`
+  — 30-day mini backtest (default 30, range 7–90): entry is the daily close
+  `days` ago; for each day after entry it replays the exact IL formula against
+  that day's real close and adds that day's real volume × fee % × your share
+  of the pool. Returns daily `rows[]` (date, close, IL %, IL $, fees earned,
+  net), a `summary` (final net, total fees, final IL, lowest net, first
+  break-even day or "never reached in window"), `assumptions[]` (including the
+  labelled proxy: each day's real volume with **today's reserve as a proxy**,
+  since there is no per-day reserve history), `alerts[]`, and `trace`.
 - `GET /api/compare?pool=&positionUsd=&entryDate=&feePct=` — same pair,
   every pool compared side by side with its own break-even days.
 
 ## Screenshots
 
-_TODO (M2): 2–4 screenshots / GIF of the live app._
+Live app, real data (Bonk/SOL Orca pool, 9 Dec 2026):
+
+![Pool list for BONK](screenshots/01-pools-bonk.png)
+![Plan result: break-even, flags, trace](screenshots/02-plan-result.png)
+![Backtest: net curve and daily table](screenshots/03-backtest.png)
+![Compare pools for the same pair](screenshots/04-compare.png)
+
+## Demo video
+
+(YouTube link — to be added after upload)
+
+The demo video file is in this repo: `lp-break-even-planner-demo.mp4`
+(67 s, 1280×900) — a real screen recording of the live app with English
+narration: pick the BONK pool → $1,000 position, entry 30 days ago →
+plan result (break-even days) → 30-day backtest → compare pools.
 
 ## Honesty policy
 

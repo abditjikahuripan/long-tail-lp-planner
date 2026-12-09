@@ -30,6 +30,13 @@ button.secondary { background: #fff; color: #1570ef; border: 1px solid #1570ef; 
 .bad { color: #b42318; font-weight: 600; }
 .error { color: #b42318; font-weight: 600; }
 .flag { background: #fffaeb; border: 1px solid #fedf89; border-radius: 8px; padding: 10px; }
+.alert-banner { background: #fef3f2; border: 2px solid #b42318; border-radius: 8px; padding: 12px; margin-bottom: 12px; color: #7a271a; }
+.alert-banner p { margin: 6px 0 0; }
+.bt-table-wrap { max-height: 320px; overflow-y: auto; border: 1px solid #eaecf0; border-radius: 8px; }
+.bt-table-wrap table { margin: 0; }
+.chart { width: 100%; height: auto; display: block; }
+.chart .axis { font-size: 12px; fill: #475467; }
+.assumptions li { margin-bottom: 6px; }
 table { border-collapse: collapse; width: 100%; margin: 12px 0; }
 th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eaecf0; vertical-align: top; }
 th { color: #475467; font-weight: 600; }

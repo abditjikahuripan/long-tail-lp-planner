@@ -28,6 +28,7 @@ $('feeMode').addEventListener('change', () => {
 });
 $('calculate').addEventListener('click', calculate);
 $('compareBtn').addEventListener('click', compare);
+$('backtestBtn').addEventListener('click', backtest);
 
 async function loadPools() {
   const mint = $('mint').value.trim();
@@ -37,6 +38,7 @@ async function loadPools() {
   $('step2').hidden = true;
   $('results').hidden = true;
   $('compareResults').hidden = true;
+  $('backtestResults').hidden = true;
   try {
     const res = await fetch('/api/pools?mint=' + encodeURIComponent(mint));
     const data = await res.json();
@@ -69,7 +71,19 @@ async function loadPools() {
 
 function planQuery() {
   const feePct = $('feeMode').value === 'custom' ? $('feePct').value : 'auto';
-  return `pool=${encodeURIComponent(chosenPool)}&positionUsd=${encodeURIComponent($('positionUsd').value)}&entryDate=${encodeURIComponent($('entryDate').value)}&feePct=${encodeURIComponent(feePct)}`;
+  return `pool=${encodeURIComponent(chosenPool)}&positionUsd=${encodeURIComponent($('positionUsd').value)}&entryDate=${encodeURIComponent($('entryDate').value)}&feePct=${encodeURIComponent(feePct)}&ilAlertPct=${encodeURIComponent($('ilAlertPct').value)}&breakEvenAlertDays=${encodeURIComponent($('breakEvenAlertDays').value)}`;
+}
+
+function backtestQuery() {
+  const feePct = $('feeMode').value === 'custom' ? $('feePct').value : 'auto';
+  return `pool=${encodeURIComponent(chosenPool)}&positionUsd=${encodeURIComponent($('positionUsd').value)}&feePct=${encodeURIComponent(feePct)}&days=${encodeURIComponent($('btDays').value)}&ilAlertPct=${encodeURIComponent($('ilAlertPct').value)}&breakEvenAlertDays=${encodeURIComponent($('breakEvenAlertDays').value)}`;
+}
+
+// Red alert banner (M2b): user-set thresholds only. Empty when no alert.
+function alertsHtml(alerts) {
+  if (!alerts || !alerts.length) return '';
+  return `<div class="alert-banner" role="alert"><strong>⚠ Alert — your threshold was crossed:</strong>` +
+    alerts.map((a) => `<p><strong>${a.code.replace(/_/g, ' ')}:</strong> ${a.message}</p>`).join('') + `</div>`;
 }
 
 async function calculate() {
@@ -84,6 +98,7 @@ async function calculate() {
     const res = await fetch('/api/plan?' + planQuery());
     const d = await res.json();
     if (!res.ok) throw new Error(d.error || 'Calculation failed.');
+    $('alerts').innerHTML = alertsHtml(d.alerts);
     const be = d.breakEven;
     $('headline').innerHTML = be.status === 'already'
       ? `<p class="good">Already past break-even — fees have covered the loss (net ${fmtUsd(d.netVsHoldUsd)} vs simply holding).</p>`
@@ -107,7 +122,7 @@ async function calculate() {
       ['Break-even', be.label],
     ];
     $('numbers').innerHTML = rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('');
-    $('feeNote').textContent = 'Fee used: ' + d.fee.feePct + '% — ' + d.fee.source + '. ' +
+    $('feeNote').textContent = 'Fee used: ' + d.fee.pct + '% — ' + d.fee.source + '. ' +
       (d.fee.note || '') + ' ' + d.volume.note;
     $('trace').innerHTML = d.trace.map((t) =>
       `<li><strong>${t.step}</strong> — ${t.endpoint} · ${t.status}${t.cached ? ' · cached' : ''}${t.stale ? ' · stale (rate-limited)' : ''} · ${t.ms} ms<br><span class="detail">${t.detail || ''}</span></li>`).join('') +
@@ -119,8 +134,76 @@ async function calculate() {
       : 'Onchain check: unverified — the Solana RPC could not be reached or the account was not found. The numbers above still come from CoinGecko.';
     resEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
+    $('alerts').innerHTML = '';
     $('headline').innerHTML = `<p class="error">${e.message}</p>`;
   }
+}
+
+async function backtest() {
+  if (!chosenPool) return;
+  const sec = $('backtestResults');
+  sec.hidden = false;
+  $('btSummary').innerHTML = '<p>Running backtest…</p>';
+  $('btChart').innerHTML = '';
+  $('btTable').innerHTML = '';
+  $('btAssumptions').innerHTML = '';
+  $('btTrace').innerHTML = '';
+  $('btAlerts').innerHTML = '';
+  try {
+    const res = await fetch('/api/backtest?' + backtestQuery());
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Backtest failed.');
+    const s = d.summary;
+    $('btWindow').textContent = `${d.days} days (${d.entryDate} → ${d.endDate})`;
+    $('btAlerts').innerHTML = alertsHtml(d.alerts);
+    const netClass = s.finalNetUsd >= 0 ? 'good' : 'bad';
+    $('btSummary').innerHTML = `
+      <p>Entry ${d.entryDate} at ${fmtPrice(d.entryPriceUsd)} — position ${fmtUsd(d.positionUsd)}.</p>
+      <p class="${netClass}">Final net vs holding: ${fmtUsd(s.finalNetUsd)}</p>
+      <p>Total fees earned (estimate): ${fmtUsd(s.totalFeesUsd)} · Final loss from price moves: ${fmtUsd(s.finalIlUsd)} (${fmtPct(s.finalIlPct)})</p>
+      <p>Lowest net during the window: ${fmtUsd(s.maxDrawdownNetUsd)} · First break-even: ${s.firstBreakEvenLabel}</p>
+      <p class="hint">Fee used: ${d.fee.pct}% — ${d.fee.source}. ${d.fee.note || ''}</p>`;
+    $('btChart').innerHTML = netChartSvg(d.rows);
+    $('btTable').innerHTML = `<tr><th>Day</th><th>Date</th><th>Close</th><th>Loss %</th><th>Loss $</th><th>Fees so far</th><th>Net vs holding</th></tr>` +
+      d.rows.map((r) => `<tr>
+        <td>${r.day}</td><td>${r.date}</td><td>${fmtPrice(r.close)}</td>
+        <td>${fmtPct(r.ilPct)}</td><td>${fmtUsd(r.ilUsd)}</td>
+        <td>${fmtUsd(r.feesEarnedUsd)}</td><td>${fmtUsd(r.netUsd)}</td>
+      </tr>`).join('');
+    $('btAssumptions').innerHTML = d.assumptions.map((a) => `<li>${a}</li>`).join('');
+    $('btTrace').innerHTML = d.trace.map((t) =>
+      `<li><strong>${t.step}</strong> — ${t.endpoint} · ${t.status}${t.cached ? ' · cached' : ''}${t.stale ? ' · stale (rate-limited)' : ''} · ${t.ms} ms<br><span class="detail">${t.detail || ''}</span></li>`).join('') +
+      `<li>Calculated at ${d.generatedAt} (server time).</li>`;
+    sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {
+    $('btSummary').innerHTML = `<p class="error">${e.message}</p>`;
+  }
+}
+
+// Simple SVG line chart: net vs holding over the backtest window, with a
+// zero line. No chart library — the points come straight from the API rows.
+function netChartSvg(rows) {
+  const W = 800, H = 280, L = 70, R = 10, T = 12, B = 30;
+  const nets = rows.map((r) => r.netUsd);
+  let lo = Math.min(0, ...nets), hi = Math.max(0, ...nets);
+  const pad = (hi - lo) * 0.1 || 1;
+  lo -= pad; hi += pad;
+  const x = (i) => L + (i / Math.max(rows.length - 1, 1)) * (W - L - R);
+  const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const pts = rows.map((r, i) => `${x(i).toFixed(1)},${y(r.netUsd).toFixed(1)}`).join(' ');
+  const yZero = y(0);
+  const mid = rows[Math.floor(rows.length / 2)];
+  return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Net vs holding over time">
+    <line x1="${L}" y1="${yZero}" x2="${W - R}" y2="${yZero}" stroke="#b42318" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="${W - R}" y="${yZero - 6}" text-anchor="end" class="axis">zero — break-even line</text>
+    <polyline points="${pts}" fill="none" stroke="#1570ef" stroke-width="2"/>
+    <text x="4" y="${y(hi) + 12}" class="axis">${fmtUsd(hi)}</text>
+    <text x="4" y="${y(lo) + 4}" class="axis">${fmtUsd(lo)}</text>
+    <text x="${L}" y="${H - 8}" class="axis">${rows[0].date}</text>
+    <text x="${x(Math.floor(rows.length / 2))}" y="${H - 8}" text-anchor="middle" class="axis">${mid.date}</text>
+    <text x="${W - R}" y="${H - 8}" text-anchor="end" class="axis">${rows[rows.length - 1].date}</text>
+  </svg>
+  <p class="hint">Blue line: net vs simply holding (fees earned minus loss from price moves). Red dashed line: zero — above it, the position has beaten holding.</p>`;
 }
 
 async function compare() {
