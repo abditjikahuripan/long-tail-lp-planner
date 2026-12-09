@@ -32,7 +32,6 @@ Read-only: no wallet, no transactions, no funds ever move.
 ## Setup
 
 ```bash
-cd build
 cp .env.example .env
 # Put your CoinGecko API key in .env (COINGECKO_API_KEY=...)
 npm install
@@ -40,8 +39,11 @@ npm start
 # Open http://localhost:3000
 ```
 
-Without a key the app still runs in demo mode against the public CoinGecko
-API (slower, lower rate limits). `.env` is git-ignored and must never be
+**A CoinGecko API key is required.** The onchain endpoints this app uses
+reject requests without a key (HTTP 401 from the public API), so without a
+key the server starts but every data endpoint fails honestly instead of
+showing numbers. Get a free key at https://www.coingecko.com/en/api
+(free plan) and put it in `.env`. `.env` is git-ignored and must never be
 committed.
 
 ## How Coingecko API is used
@@ -133,4 +135,13 @@ plan result (break-even days) → 30-day backtest → compare pools.
 - Every assumption is labelled as an assumption. Nothing is guessed silently.
 - No price predictions: all projections use today's price and volume.
 - No fabricated results: every number comes from the live API/RPC or from
-  the exact formulas in `../SPEC.md` §2, which a judge can re-check by hand.
+  the exact formulas below, which a judge can re-check by hand.
+  - Impermanent loss vs holding 50/50: `IL = 2·√r / (1+r) − 1`, where
+    `r = price now / price at entry` (always ≤ 0; 0 only if r = 1).
+  - HODL value now: `H = V0 · (1+r) / 2`; LP value now (before fees):
+    `L = H · (1 + IL)`; loss in USD: `H − L`.
+  - Fee income per day (estimate): `24h volume × fee rate × (your USD /
+    pool reserve)`. Fees earned: `fee/day × days since entry`.
+  - Net vs holding: `fees earned − loss`. Break-even days: `remaining loss /
+    fee per day` (or "Already break-even" if net ≥ 0, "Never" if there is no
+    fee income).
