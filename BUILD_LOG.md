@@ -263,3 +263,28 @@
   BUILD_LOG berisi naskah narasi + catatan M2c dilewati. M2c DILEWATI dengan
   benar (dompet devnet masih 0 — funding retry 10 Des 04:00 WIB).
 - VERDIK KOORDINATOR: M2 PASS — lanjut audit independen (bukan builder).
+
+## Audit independen M2 — CONDITIONAL GO (9 Des 2026 ~22:24 WIB) + perbaikan F1–F3
+- Auditor independen (bukan builder): fresh clone /tmp/lp-audit-1, server
+  demo 3001 + pro 3002. Verdict: CONDITIONAL GO — app GO, README belum.
+  Bukti audit: plan + backtest hitung-ulang tangan cocok (baris settled
+  selisih 0; drift live ≤0,27%); compare baris ke-2 cocok eksak; 4 cabang
+  alert menyala; retry stub 429→200 (8,81 dtk) + upstream mati → 502
+  "after 3 attempts"; key 0 match di worktree + git log -p; screenshot +
+  video diperiksa visual, tanpa kunci; narasi tidak sempat ditranskripsi
+  (audio AAC ada — dicatat jujur).
+- Temuan: F1 MAJOR — klaim demo-mode tanpa key SALAH (/api/pools → 401
+  public API); F2 MAJOR — setup `cd build` (tidak ada dir build di repo);
+  F3 MINOR — README merujuk ../SPEC.md (tidak ada di repo); F4 MINOR —
+  placeholder link YouTube (parent).
+- Perbaikan koordinator (commit f28edf5, README only): F1 — README kini
+  menyatakan "A CoinGecko API key is required" + alasan 401 + cara dapat
+  key gratis; F2 — baris `cd build` dihapus; F3 — rumus eksak ditulis
+  inline di README (IL, HODL, LP, fee/day, net, break-even). Premis F1
+  diverifikasi ulang sendiri oleh koordinator: server demo :3001 tanpa key
+  → /api/pools 401 "Requests without API key are not allowed".
+- CATATAN INSIDEN: saat pengecekan demo, `pkill -f "node server.js"`
+  koordinator ikut mematikan server utama :3000 (pola cocok dengan
+  command-line sendiri). Server dinyalakan ulang (nohup node server.js);
+  health terverifikasi mode pro, keyConfigured true, 22:25 WIB.
+- Status: menunggu re-check independen atas F1–F3 sebelum verdict final GO.
