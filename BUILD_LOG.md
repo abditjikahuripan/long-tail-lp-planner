@@ -54,3 +54,34 @@
   and the compare table would have shown "undefined%". Fixed to
   `fee.feePct` in both places.
 
+## Koordinator — verifikasi independen M1 (9 Des 2026 ~21:48–21:50 WIB) — PASS
+- Server masih jalan: `GET /api/health` → mode pro, keyConfigured true,
+  rpc mainnet. Repo `abditjikahuripan/long-tail-lp-planner` PUBLIC, main,
+  commit `311c639`. `git ls-files | grep -i env` → hanya `.env.example`;
+  `.env` mode 600; `git grep` nilai key: tidak ada (hanya nama header
+  `x-cg-pro-api-key` di server.js).
+- `GET /api/pools?mint=BONK` live: top Orca Bonk/SOL
+  `5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9`, reserve $191.524,23,
+  vol 24h $155.789,01, harga $0,0000019472.
+- Hitung-ulang TANGAN independen dari OHLCV mentah (fetch langsung
+  CoinGecko, 90 baris, 2026-09-11..2026-12-09): P0 close 2026-11-09 =
+  0,0000027968412488707573 — COCOK PERSIS dengan plan. r, IL, HODL, LP,
+  IL USD, net semua cocok ≤0,06% (selisih hanya drift harga live
+  antar-fetch); fee/day & fees earned COCOK PERSIS (0,00).
+  Plan: IL −1,6169% ($13,71), HODL $848,10, LP $834,39, fee/day $2,44,
+  earned $73,21, net +$59,49 → Already break-even.
+- Flags: FEE_UNKNOWN ✓, VOLUME_COLLAPSE ✓ (vol 24h $155.789 < 50% rata-rata
+  7 hari $343.986 — dihitung ulang dari OHLCV: 344.008,76, selisih 0,007%),
+  TIDAK ada LOW_LIQUIDITY ✓. Fee mentah dari API saat verifikasi: null
+  (bukan 0 seperti temuan builder — API berfluktuasi; mapping 0→null
+  tetap benar sebagai pertahanan).
+- RPC cross-check: pool exists onchain, owner
+  `whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc` (Orca Whirlpool),
+  6.080.791 lamports; mint 5 decimals, supply cocok.
+- `/api/compare` → 8 pool se-pair. UI `/` → 200. Entry date di luar
+  jangkauan (2026-01-01) → 400 jujur + rentang 2026-09-11..2026-12-09.
+- Grep larangan (Trust Score, decision log, Solana Pay, checkout, narasi)
+  di public/ + server.js + README: 0 hit.
+- VERDIK: M1 GO. Lanjut M2a (backtest mini 30 hari) + M2b (alert threshold),
+  lalu audit independen + screenshot + video + submit target 13 Des.
+
