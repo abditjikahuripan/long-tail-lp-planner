@@ -123,7 +123,7 @@ Live app, real data (Bonk/SOL Orca pool, 9 Dec 2026):
 
 ## Demo video
 
-(YouTube link — to be added after upload)
+[Watch the demo on YouTube (Unlisted)](https://www.youtube.com/watch?v=fBfL-a_XqrY)
 
 The demo video file is in this repo: `lp-break-even-planner-demo.mp4`
 (67 s, 1280×900) — a real screen recording of the live app with English
