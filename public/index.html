@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solana LP Break-Even Planner</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>Solana LP Break-Even Planner</h1>
+  <p class="tagline">Before you add liquidity, see the real numbers: how much you would have lost
+  to price moves, how much fees pay you back, and — the key question —
+  <strong>how many days until the fees cover the loss?</strong></p>
+  <p class="attrib">Data by CoinGecko API. Read-only: this app never moves funds, never asks for a wallet.</p>
+</header>
+
+<main>
+  <section class="card" id="step1">
+    <h2>1. Pick a pool</h2>
+    <p class="hint">Choose a token, or paste any Solana token address (mint).</p>
+    <div class="presets">
+      <button data-mint="So11111111111111111111111111111111111111112">SOL</button>
+      <button data-mint="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263">BONK</button>
+      <button data-mint="JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN">JUP</button>
+      <button data-mint="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v">USDC</button>
+    </div>
+    <div class="row">
+      <input id="mint" type="text" placeholder="Paste a Solana token address…" spellcheck="false">
+      <button id="findPools">Find pools</button>
+    </div>
+    <div id="poolList" class="pool-list"></div>
+  </section>
+
+  <section class="card" id="step2" hidden>
+    <h2>2. Your position</h2>
+    <p id="chosenPool" class="hint"></p>
+    <div class="grid">
+      <label>Position size (USD)
+        <input id="positionUsd" type="number" min="1" step="any" value="1000">
+      </label>
+      <label>Entry date
+        <input id="entryDate" type="date">
+        <span class="hint">Price on this day is taken from that day's closing price.</span>
+      </label>
+      <label>Fee rate (% per trade)
+        <select id="feeMode">
+          <option value="auto">Auto — use the pool's fee if published, else the DEX preset</option>
+          <option value="custom">Custom — type my own fee rate</option>
+        </select>
+        <input id="feePct" type="number" min="0" max="10" step="0.01" value="0.30" hidden>
+        <span class="hint">Some pools do not publish a fee rate. Then the rate is an
+        <strong>assumption</strong> (a typical rate for that exchange), clearly labelled — never guessed silently.</span>
+      </label>
+    </div>
+    <button id="calculate">Calculate break-even</button>
+    <button id="compareBtn" class="secondary">Compare pools for this pair</button>
+  </section>
+
+  <section class="card" id="results" hidden>
+    <h2>3. Your result</h2>
+    <div id="headline" class="headline"></div>
+    <div id="flags"></div>
+    <table id="numbers"></table>
+    <p class="hint" id="feeNote"></p>
+    <h3>How each number was found</h3>
+    <ol id="trace" class="trace"></ol>
+    <h3>Onchain cross-check</h3>
+    <p id="onchain" class="hint"></p>
+  </section>
+
+  <section class="card" id="compareResults" hidden>
+    <h2>Same pair, different pools</h2>
+    <p class="hint">Same position size and entry date, each pool's own price, volume and fee.
+    Pick the pool where fees cover the loss soonest.</p>
+    <table id="compareTable"></table>
+  </section>
+
+  <section class="card">
+    <h2>How the numbers work</h2>
+    <ul>
+      <li><strong>Loss from price moves:</strong> if the token price moved since you entered, a liquidity
+      position is worth less than simply holding the two tokens 50/50. Formula:
+      <code>loss = 2·√r / (1+r) − 1</code> where <code>r</code> is the price now divided by the price at entry.</li>
+      <li><strong>Fee income per day:</strong> today's 24h trading volume × fee rate × your share of the pool.
+      This is an <strong>estimate</strong> — it assumes today's volume holds. Real volume moves day to day.</li>
+      <li><strong>Break-even days:</strong> the remaining loss divided by fee income per day. If fees already
+      covered the loss, you are past break-even.</li>
+      <li><strong>Entry price:</strong> the closing price on your entry date, from real daily price history —
+      not an intraday guess.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <p>Data by CoinGecko API · Pool and token accounts verified read-only on Solana mainnet ·
+  No wallet, no transactions, no funds ever move.</p>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>

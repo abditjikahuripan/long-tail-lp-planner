@@ -1,0 +1,1 @@
+{"dependencies":{"@solana/web3.js":"^1.98.0","express":"^4.21.2"},"description":"Solana LP Break-Even Planner — how many days until fee income covers impermanent loss? Read-only, live CoinGecko data + Solana mainnet RPC cross-check.","license":"MIT","main":"server.js","name":"long-tail-lp-planner","scripts":{"start":"node server.js"},"version":"0.1.0"}
