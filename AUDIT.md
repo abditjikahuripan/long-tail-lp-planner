@@ -1,5 +1,7 @@
 # AUDIT — Solana LP Break-Even Planner (Long Tail: Trading)
 
+**Verdict (RE-CHECK #2, 9 Des 2026 22:31–22:35 WIB): GO** — semua item perbaikan §6.2 terverifikasi FIXED dari fresh clone `bb17a88` (file verbatim + live-run clone dengan dan tanpa key), dan tidak ada temuan baru setingkat MAJOR. Detail di §7 di bawah. Verdict re-check #1 (NO-GO, 22:28 WIB) dipertahankan sebagai catatan di bawah dan TIDAK dihapus.
+
 **Verdict (RE-CHECK 9 Des 2026 22:28 WIB): NO-GO** — F1 dan F3 hanya diperbaiki sebagian: klaim demo-mode palsu masih hidup verbatim di `.env.example:3-4` dan string asumsi backtest di `server.js:704` (tampil di UI) masih merujuk `SPEC §2` yang tidak ada di repo. Perbaiki 3 baris itu (±5 menit, tanpa ubah kode hitungan), lalu re-check ulang sebelum submit. Detail di §6 di bawah. Verdict audit pertama (CONDITIONAL GO, 22:16–22:23 WIB) dipertahankan sebagai catatan di bawah dan TIDAK dihapus.
 
 **Verdict audit pertama: CONDITIONAL GO** — boleh submit setelah F1 + F2 diperbaiki di README (edit dokumen saja, hitungan menit; tidak ada perubahan kode yang dibutuhkan). F3 sebaiknya ikut diperbaiki dalam edit yang sama. F4 (link YouTube) diselesaikan saat/sesudah upload video.
@@ -109,3 +111,37 @@ Catatan observasi (bukan temuan): panggilan `/api/pools` pertama setelah start s
 ### 6.3 Keputusan re-check
 
 **NO-GO.** F2 FIXED, tetapi F1 dan F3 masing-masing baru diperbaiki sebagian — sisa-sisanya (`.env.example` dan string asumsi backtest yang tampil di UI) adalah temuan yang sama, di lokasi yang luput dari perbaikan `f28edf5`, dan keduanya masih menghadap juri. App-nya (angka/hitungan) tetap benar sesuai audit pertama; yang belum GO adalah kejujuran dokumen + string yang dilihat juri. Jangan submit sebelum perbaikan §6.2 di atas ter-commit dan ter-re-check.
+
+---
+
+## 7. Re-check #2 (9 Des 2026, 22:31–22:35 WIB) — auditor KETIGA, independen
+
+- **Auditor re-check:** independen (bukan builder M1/M2, bukan auditor pertama, bukan auditor re-check #1, belum pernah menyentuh kode ini).
+- **Sumber kebenaran:** fresh clone `https://github.com/abditjikahuripan/long-tail-lp-planner` ke `/tmp/lp-recheck-2`. HEAD clone = `bb17a889cea8878f1f14db251b2e6832a9b576d8` = `git ls-remote` HEAD (cocok). Commit perbaikan yang diklaim: `bb17a88` (3 file, 9 insertions / 8 deletions — terkonfirmasi via `git show`).
+- **Diff `bb17a88` vs `a0fce90` dibaca penuh:** hanya string/komentar yang berubah (`.env.example`, `README.md:53`, `server.js:32,316,568,704,787`) — TIDAK ADA perubahan kode hitungan (`computePlan`, backtest, compare, retry, cache tidak tersentuh).
+- **Live-run clone BERHASIL kali ini** (berbeda dengan re-check #1 yang terblokir runtime): `npm install` 121 packages, 13 dtk; server clone dijalankan di port 3001 (dengan key) dan 3002 (tanpa key). Server port 3000 milik koordinator tidak disentuh — kecuali insiden di bawah. Nilai key TIDAK PERNAH di-print (disalin lewat shell `grep … >> .env`; `.env` clone dihapus setelah uji).
+
+### 7.1 Tabel re-check per item §6.2
+
+| Item §6.2 | Status | Bukti (dari file clone verbatim) |
+|---|---|---|
+| 1. `.env.example:3-4` — ganti kalimat demo palsu | **FIXED** | Verbatim kini: "# A CoinGecko API key is REQUIRED — without one the onchain endpoints return HTTP 401 and the app shows no data. Get a free key at https://www.coingecko.com/en/api (free plan)." |
+| 2. `server.js:704` — asumsi backtest "SPEC §2" → "README" | **FIXED** | Verbatim kini: "Impermanent loss is computed vs holding the two tokens 50/50, with the exact formula in the README (loss = 2·√r / (1+r) − 1)." Terverifikasi LIVE juga: respons `/api/backtest` (port 3001, HTTP 200) memuat string itu verbatim di `assumptions[]`. |
+| 3. `README:53` + `server.js:32,787` — hapus "demo mode" | **FIXED** | README:53 kini "polite throttling (300 ms gap with a key, 2 s without one)". `server.js:32`: `MODE = API_KEY ? 'pro' : 'no-key'`. `server.js:787` log kini: "(mode: no-key — no API key: data endpoints need a CoinGecko key)". Live: log startup port 3002 memuat kalimat itu; `/api/health` tanpa key → `{"mode":"no-key","keyConfigured":false}`. |
+| 4. Opsional — komentar `server.js:316` dan `:568` | **FIXED** | `:316` kini "// exact IL math (see the formulas in README)"; `:568` kini "IL_t from the exact formula in the README". |
+| 5. F2 — `cd build` tetap fixed | **FIXED (tetap)** | README Setup kini: `cp .env.example .env` → `npm install` → `npm start` → `http://localhost:3000`; `grep "cd build" README.md` = 0; `package.json` (script `start: node server.js`) + `server.js` di root; `git ls-files` tanpa direktori `build/` (hanya `BUILD_LOG.md` yang cocok pola "build"). Live-run dari clone membuktikan langkah README jalan verbatim. |
+| Sapu bersih — sisa "demo mode" / "SPEC" di mana pun | **Tidak ada temuan baru** | `grep -ri "demo mode"` dan `grep -ri "SPEC"` di `server.js`, `README.md`, `.env.example`, `public/` = **0 hit**. Satu-satunya "demo" yang tersisa: `README.md:124,128` "Demo video" + file `lp-break-even-planner-demo.mp4` — rujukan sah, bukan klaim mode demo. `grep -ri "demo\|spec"` di keempat lokasi hanya mengembalikan 2 baris itu. |
+
+### 7.2 Bukti live-run dari clone segar
+
+- **Dengan key (port 3001):** `/api/health` → `{"ok":true,"mode":"pro","keyConfigured":true}`. `/api/pools?mint=BONK` → 200, top Orca Bonk/SOL reserve **$191.190,06**, vol 24h **$156.668,00**, harga **1,9441e-06**. `/api/plan` (pool `5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9`, $1.000, entry 2026-11-09) → 200, P0 **2,7968412488707573e-06 cocok PERSIS** dengan hitung-ulang audit pertama. `/api/backtest` days=30 → 200; summary: final net **+$126,45**, total fees **$140,34**, final IL **−1,6394% ($13,89)**, first BE **day 1 (2026-11-10)** — konsisten dengan audit pertama (+$126,95 / $140,79; selisih = drift live).
+- **Tanpa key (port 3002):** `/api/health` → mode `no-key`, `keyConfigured:false`. `/api/pools` → **HTTP 401** `"CoinGecko 401 … Requests without API key are not allowed for this endpoint."` UI `/` → 200 (halaman tersaji, tanpa data). Probe langsung public CoinGecko tanpa key → **401** dengan pesan yang sama — perilaku upstream terkonfirmasi, klaim README baru BENAR.
+- **Angka tidak berubah:** diff `bb17a88` hanya string/komentar; angka live di atas mereproduksi audit pertama dalam drift. Tidak ada regresi hitungan yang perlu diuji ulang.
+
+### 7.3 Insiden selama re-check (dicatat jujur)
+
+Saat mematikan server clone port 3001, auditor memakai `pkill -f "node server.js"` — pola yang sama ikut mematikan server utama koordinator di port 3000 (insiden yang sama sudah pernah tercatat di `BUILD_LOG.md:286-288`). Server 3000 **langsung dinyalakan ulang** dari `~/workspace/goals/long-tail-trading/build/` (`nohup node server.js`), dan `/api/health` terverifikasi `{"ok":true,"mode":"pro","keyConfigured":true}` pukul 22:33 WIB. Server clone 3001/3002 dimatikan sesudahnya **berbasis PID** (bukan pola), dan `.env` clone yang berisi key sudah dihapus. Pelajaran yang sama seperti insiden sebelumnya: jangan pernah pakai `pkill` berpola lebar untuk server Node — selalu bunuh berdasarkan PID.
+
+### 7.4 Keputusan re-check #2
+
+**GO.** Semua item §6.2 FIXED dan terverifikasi dua lapis (file clone verbatim + live-run dengan/tanpa key); F2 tetap fixed; sapu bersih 0 sisa "demo mode"/"SPEC"; tidak ada temuan baru setingkat MAJOR. Satu-satunya yang masih terbuka adalah F4 (link YouTube placeholder, README:124) — sudah diketahui sejak audit pertama, urusan parent, bukan blocker submit. Boleh submit malam ini.
