@@ -288,3 +288,24 @@
   command-line sendiri). Server dinyalakan ulang (nohup node server.js);
   health terverifikasi mode pro, keyConfigured true, 22:25 WIB.
 - Status: menunggu re-check independen atas F1–F3 sebelum verdict final GO.
+
+## Re-check #2 — GO (9 Des 2026 ~22:34 WIB, auditor independen #3)
+- Fresh clone /tmp/lp-recheck-2, HEAD bb17a88 = ls-remote HEAD. Semua item
+  §6.2 FIXED (file verbatim + live-run): .env.example key wajib; asumsi
+  backtest "in the README" (juga live di respons API); "demo mode" 0 hit
+  (MODE 'no-key', log startup baru); komentar SPEC dibersihkan; F2 tetap
+  FIXED; sapu bersih 0 hit (hanya "Demo video" yang sah). Diff bb17a88 vs
+  a0fce90 hanya string/komentar (9+/8−), tanpa perubahan kode hitungan.
+- Live-run clone BERHASIL (berbeda dengan re-check #1 yang terblokir):
+  dengan key :3001 → health pro, pools 200, plan P0 cocok PERSIS dengan
+  audit pertama, backtest final net +$126,45; tanpa key :3002 → health
+  "no-key", pools 401, UI 200 tanpa data. Key tidak pernah ditampilkan.
+- INSIDEN (lagi): auditor re-check memakai `pkill -f "node server.js"`
+  saat mematikan server clone — pola yang sama ikut mematikan server utama
+  :3000. Auditor langsung menyalakan ulang dari build/; health
+  terverifikasi mode pro 22:33 WIB. Koordinator verifikasi ulang 22:34 WIB:
+  :3000 hidup, mode pro. PELAJARAN: jangan pernah pakai pkill pola lebar
+  untuk server — bunuh berdasarkan PID eksak saja.
+- VERDIK FINAL AUDIT: GO. Boleh submit malam ini. Satu-satunya yang masih
+  terbuka: F4 link YouTube placeholder (README:124) — urusan parent lewat
+  browser, bukan blocker audit.
