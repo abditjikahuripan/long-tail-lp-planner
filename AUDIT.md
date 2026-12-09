@@ -1,6 +1,8 @@
 # AUDIT — Solana LP Break-Even Planner (Long Tail: Trading)
 
-**Verdict: CONDITIONAL GO** — boleh submit setelah F1 + F2 diperbaiki di README (edit dokumen saja, hitungan menit; tidak ada perubahan kode yang dibutuhkan). F3 sebaiknya ikut diperbaiki dalam edit yang sama. F4 (link YouTube) diselesaikan saat/sesudah upload video.
+**Verdict (RE-CHECK 9 Des 2026 22:28 WIB): NO-GO** — F1 dan F3 hanya diperbaiki sebagian: klaim demo-mode palsu masih hidup verbatim di `.env.example:3-4` dan string asumsi backtest di `server.js:704` (tampil di UI) masih merujuk `SPEC §2` yang tidak ada di repo. Perbaiki 3 baris itu (±5 menit, tanpa ubah kode hitungan), lalu re-check ulang sebelum submit. Detail di §6 di bawah. Verdict audit pertama (CONDITIONAL GO, 22:16–22:23 WIB) dipertahankan sebagai catatan di bawah dan TIDAK dihapus.
+
+**Verdict audit pertama: CONDITIONAL GO** — boleh submit setelah F1 + F2 diperbaiki di README (edit dokumen saja, hitungan menit; tidak ada perubahan kode yang dibutuhkan). F3 sebaiknya ikut diperbaiki dalam edit yang sama. F4 (link YouTube) diselesaikan saat/sesudah upload video.
 
 - **Auditor:** independen (bukan builder M1/M2, belum pernah menyentuh kode ini). Mata segar, semua angka dihitung ulang sendiri.
 - **Waktu audit:** 9 Des 2026, 22:16–22:23 WIB (15:16–15:23 UTC).
@@ -77,3 +79,33 @@ Catatan observasi (bukan temuan): panggilan `/api/pools` pertama setelah start s
 ## 5. Keputusan
 
 **CONDITIONAL GO.** Submit malam ini boleh dilakukan SETELAH F1 + F2 diperbaiki di README (dan F3 ikut dibetulkan dalam edit yang sama; F4 saat upload video). Perbaikan bersifat dokumen-only; tidak perlu rebuild, tidak perlu uji ulang angka — tapi koordinator/builder wajib mengonfirmasi edit README sudah ter-push sebelum menekan submit, karena F1/F2 menyentuh jalur juri. Bila F1–F2 belum diperbaiki, verdict ini menjadi NO-GO untuk submit (app-nya GO, README-nya belum).
+
+---
+
+## 6. Re-check F1–F3 (9 Des 2026, 22:26–22:28 WIB) — auditor KEDUA, independen
+
+- **Auditor re-check:** independen (bukan builder M1/M2, bukan auditor pertama, belum pernah menyentuh kode ini).
+- **Sumber kebenaran:** fresh clone `https://github.com/abditjikahuripan/long-tail-lp-planner` ke `/tmp/lp-recheck-1`. HEAD clone = `db41c26` = `git ls-remote` HEAD (cocok). Commit perbaikan yang diklaim: `f28edf5` (README only, 15 insertions / 4 deletions — terkonfirmasi via `git show`).
+- **Premis F1 dibuktikan sendiri, langsung ke CoinGecko (tanpa menjalankan kode repo):** public API tanpa key → **HTTP 401** `"Requests without API key are not allowed for this endpoint."` (1,09 dtk); Pro API dengan key (disalin dari `build/.env` lewat shell `grep|cut`, nilai key TIDAK PERNAH di-print) → **HTTP 200**: 20 pool BONK, top Bonk/SOL reserve **$191.131,73**, vol 24h **$156.568,60**; pool detail 200 (harga 1,9475e-06, `pool_fee_percentage` **null** — konsisten dengan audit pertama); OHLCV day 200, 30 candle. Jadi klaim baru README ("tanpa key semua endpoint data gagal 401") BENAR, dan klaim lama ("demo tanpa key jalan") SALAH.
+- **Batasan re-check ini (dicatat jujur, bukan disembunyikan):** server clone TIDAK dijalankan (`npm install` / `npm start` / `node server.js` tidak dieksekusi di clone ini) karena system runtime memblokir eksekusi konten hasil clone (execution-risk check) — live-run dari clone segar BELUM terverifikasi oleh auditor re-check dan HARUS diulang saat re-check perbaikan berikutnya. Yang diverifikasi: perbaikan dokumen/string secara verbatim dari file hasil clone + perilaku upstream CoinGecko secara langsung + kecocokan rumus dari `computePlan`. Server port 3000 milik koordinator tidak disentuh.
+
+### 6.1 Tabel re-check per temuan
+
+| Temuan | Status re-check | Bukti |
+|---|---|---|
+| F1 MAJOR — klaim demo tanpa key | **NOT FIXED (diperbaiki sebagian — README saja)** | README:42-46 SUDAH benar: "**A CoinGecko API key is required.** … reject requests without a key (HTTP 401 …) … Get a free key at https://www.coingecko.com/en/api (free plan)". TAPI kalimat palsu yang sama masih hidup VERBATIM di `.env.example:3-4`: "# Without a key the app still runs in demo mode against the public API (slower, lower rate limits)." — file yang juri WAJIB baca (langkah setup #1 menyalinnya). Sisa branding demo-mode: README:53 "(300 ms gap in Pro mode, 2 s in demo mode)"; `server.js:32` `MODE = API_KEY ? 'pro' : 'demo'`, `:787` log "free demo, no key", `/api/health` mengembalikan `mode:"demo"`; tanpa key server tetap memanggil public API (`server.js:34-36` `CG_BASE` public) yang terbukti 401 di atas. F1 belum tuntas sampai `.env.example` + penyebutan "demo mode" dibersihkan. |
+| F2 MAJOR — langkah setup `cd build` | **FIXED (perbaikan dokumen; live-run belum dieksekusi — lihat batasan di atas)** | README:35-39 kini: `cp .env.example .env` → `npm install` → `npm start` → `http://localhost:3000`; `grep "cd build" README.md` = 0; tidak ada direktori `build/` di clone (`ls` gagal, `git ls-files` tanpa `build/`); `package.json` di root dengan script `start: node server.js`; `server.js` di root; `PORT` default 3000 (`server.js:30`). Langkah README kini cocok persis dengan struktur repo. Live `npm install && npm start` dari clone segar belum dijalankan di re-check ini (blokir eksekusi, lihat batasan) — bukan temuan baru, tapi wajib dibuktikan pada re-check perbaikan. |
+| F3 MINOR — rujukan `SPEC.md` tidak ada | **NOT FIXED (diperbaiki sebagian — README saja)** | README: 0 referensi `SPEC.md` (`grep` README = 0) dan rumus eksak kini inline README:139-146 (IL, HODL, LP, fee/day, net, break-even) — semuanya COCOK PERSIS dengan `computePlan` di `server.js:316-349` (IL `2·√r/(1+r) − 1`; `H = V0·(1+r)/2`; `L = H·(1+IL)`; fee/day `vol24h × fee% × (position/reserve)`; net `fees − loss`; BE `(loss − fees)/feePerDay`, "Already" bila net ≥ 0, "Never" bila fee = 0). UI `public/index.html:113-124` "How the numbers work" juga memuat rumus yang sama. TAPI `server.js:704` — string `assumptions[]` di respons `/api/backtest` — masih berbunyi "with the exact formula in SPEC §2 (loss = 2·√r / (1+r) − 1)", dan `public/app.js:173` me-render `assumptions[]` verbatim ke UI (`#btAssumptions`) — jadi juri MASIH melihat rujukan ke file yang tidak ada, di app yang jalan. Sisa internal: komentar `server.js:316` dan `:568`. Sisa historis (bukan temuan): `AUDIT.md`/`BUILD_LOG.md` menyebut SPEC.md sebagai catatan audit — bukan instruksi untuk juri. |
+| Sapu bersih (klaim palsu sejenis) | **Tidak ada temuan baru** | Semua route yang disebut README ada di `server.js`: `/api/health` :431, `/api/pools` :435, `/api/plan` :464, `/api/backtest` :575, `/api/compare` :722, `/` :784. 4 screenshot + file video yang dirujuk README ada di `git ls-files`. Klaim cache 30 dtk / throttle 300 ms Pro / 2 s demo cocok dengan kode (`server.js:44-46`). Tidak ada klaim "demo mode" lain di `public/` (hanya `feeMode` = mode input fee, bukan demo). F4 (link YouTube placeholder, README:124) tetap seperti semula — sudah diketahui, urusan parent, bukan temuan re-check ini. |
+
+### 6.2 Yang harus diperbaiki sebelum submit (±5 menit, tanpa ubah kode hitungan)
+
+1. `.env.example:3-4` — ganti kalimat demo palsu dengan: "A CoinGecko API key is required — without one the data endpoints return 401. Get a free key at https://www.coingecko.com/en/api".
+2. `server.js:704` — ganti "with the exact formula in SPEC §2" menjadi "with the exact formula in the README" (atau hapus rujukan SPEC-nya; rumusnya sendiri sudah benar).
+3. `README:53` + `server.js:32,787` — hapus/ubah penyebutan "demo mode" ("2 s in demo mode", `MODE='demo'`, log "free demo, no key") agar tidak ada lagi kesan mode tanpa key bisa jalan; sebut saja "no-key mode" yang gagal 401.
+4. Opsional (internal, bukan blocker): komentar `server.js:316` dan `:568` yang menyebut "SPEC §2".
+5. Setelah perbaikan: commit + push, lalu **re-check ulang** (termasuk live-run clone segar tanpa key → 401 dan dengan key → `/api/pools` + `/api/plan` 200, serta `/api/health` mode pro) sebelum menekan submit.
+
+### 6.3 Keputusan re-check
+
+**NO-GO.** F2 FIXED, tetapi F1 dan F3 masing-masing baru diperbaiki sebagian — sisa-sisanya (`.env.example` dan string asumsi backtest yang tampil di UI) adalah temuan yang sama, di lokasi yang luput dari perbaikan `f28edf5`, dan keduanya masih menghadap juri. App-nya (angka/hitungan) tetap benar sesuai audit pertama; yang belum GO adalah kejujuran dokumen + string yang dilihat juri. Jangan submit sebelum perbaikan §6.2 di atas ter-commit dan ter-re-check.
